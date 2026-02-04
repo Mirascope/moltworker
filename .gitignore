@@ -30,6 +30,8 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+scripts/.env
+!scripts/.env.example
 
 # TypeScript
 *.tsbuildinfo
