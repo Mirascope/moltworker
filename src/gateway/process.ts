@@ -1,16 +1,16 @@
 import type { Sandbox, Process } from '@cloudflare/sandbox';
 import type { MoltbotEnv } from '../types';
-import { MOLTBOT_PORT, STARTUP_TIMEOUT_MS } from '../config';
+import { GATEWAY_PORT, STARTUP_TIMEOUT_MS } from '../config';
 import { buildEnvVars } from './env';
 import { mountR2Storage } from './r2';
 
 /**
- * Find an existing Moltbot gateway process
- * 
+ * Find an existing gateway process
+ *
  * @param sandbox - The sandbox instance
  * @returns The process if found and running/starting, null otherwise
  */
-export async function findExistingMoltbotProcess(sandbox: Sandbox): Promise<Process | null> {
+export async function findExistingGatewayProcess(sandbox: Sandbox): Promise<Process | null> {
   try {
     const processes = await sandbox.listProcesses();
     for (const proc of processes) {
@@ -35,34 +35,34 @@ export async function findExistingMoltbotProcess(sandbox: Sandbox): Promise<Proc
 }
 
 /**
- * Ensure the Moltbot gateway is running
- * 
+ * Ensure the gateway is running
+ *
  * This will:
  * 1. Mount R2 storage if configured
  * 2. Check for an existing gateway process
  * 3. Wait for it to be ready, or start a new one
- * 
+ *
  * @param sandbox - The sandbox instance
  * @param env - Worker environment bindings
  * @returns The running gateway process
  */
-export async function ensureMoltbotGateway(sandbox: Sandbox, env: MoltbotEnv): Promise<Process> {
+export async function ensureGateway(sandbox: Sandbox, env: MoltbotEnv): Promise<Process> {
   // Mount R2 storage for persistent data (non-blocking if not configured)
   // R2 is used as a backup - the startup script will restore from it on boot
   await mountR2Storage(sandbox, env);
 
-  // Check if Moltbot is already running or starting
-  const existingProcess = await findExistingMoltbotProcess(sandbox);
+  // Check if gateway is already running or starting
+  const existingProcess = await findExistingGatewayProcess(sandbox);
   if (existingProcess) {
-    console.log('Found existing Moltbot process:', existingProcess.id, 'status:', existingProcess.status);
+    console.log('Found existing gateway process:', existingProcess.id, 'status:', existingProcess.status);
 
     // Always use full startup timeout - a process can be "running" but not ready yet
     // (e.g., just started by another concurrent request). Using a shorter timeout
     // causes race conditions where we kill processes that are still initializing.
     try {
-      console.log('Waiting for Moltbot gateway on port', MOLTBOT_PORT, 'timeout:', STARTUP_TIMEOUT_MS);
-      await existingProcess.waitForPort(MOLTBOT_PORT, { mode: 'tcp', timeout: STARTUP_TIMEOUT_MS });
-      console.log('Moltbot gateway is reachable');
+      console.log('Waiting for gateway on port', GATEWAY_PORT, 'timeout:', STARTUP_TIMEOUT_MS);
+      await existingProcess.waitForPort(GATEWAY_PORT, { mode: 'tcp', timeout: STARTUP_TIMEOUT_MS });
+      console.log('Gateway is reachable');
       return existingProcess;
     } catch (e) {
       // Timeout waiting for port - process is likely dead or stuck, kill and restart
@@ -75,9 +75,10 @@ export async function ensureMoltbotGateway(sandbox: Sandbox, env: MoltbotEnv): P
     }
   }
 
-  // Start a new Moltbot gateway
-  console.log('Starting new Moltbot gateway...');
+  // Start a new gateway
+  console.log('Starting new gateway...');
   const envVars = buildEnvVars(env);
+  // Note: start-moltbot.sh is the script name in the OpenClaw container image
   const command = '/usr/local/bin/start-moltbot.sh';
 
   console.log('Starting process with command:', command);
@@ -96,9 +97,9 @@ export async function ensureMoltbotGateway(sandbox: Sandbox, env: MoltbotEnv): P
 
   // Wait for the gateway to be ready
   try {
-    console.log('[Gateway] Waiting for Moltbot gateway to be ready on port', MOLTBOT_PORT);
-    await process.waitForPort(MOLTBOT_PORT, { mode: 'tcp', timeout: STARTUP_TIMEOUT_MS });
-    console.log('[Gateway] Moltbot gateway is ready!');
+    console.log('[Gateway] Waiting for gateway to be ready on port', GATEWAY_PORT);
+    await process.waitForPort(GATEWAY_PORT, { mode: 'tcp', timeout: STARTUP_TIMEOUT_MS });
+    console.log('[Gateway] Gateway is ready!');
 
     const logs = await process.getLogs();
     if (logs.stdout) console.log('[Gateway] stdout:', logs.stdout);
@@ -109,7 +110,7 @@ export async function ensureMoltbotGateway(sandbox: Sandbox, env: MoltbotEnv): P
       const logs = await process.getLogs();
       console.error('[Gateway] startup failed. Stderr:', logs.stderr);
       console.error('[Gateway] startup failed. Stdout:', logs.stdout);
-      throw new Error(`Moltbot gateway failed to start. Stderr: ${logs.stderr || '(empty)'}`);
+      throw new Error(`Gateway failed to start. Stderr: ${logs.stderr || '(empty)'}`);
     } catch (logErr) {
       console.error('[Gateway] Failed to get logs:', logErr);
       throw e;
@@ -118,6 +119,12 @@ export async function ensureMoltbotGateway(sandbox: Sandbox, env: MoltbotEnv): P
 
   // Verify gateway is actually responding
   console.log('[Gateway] Verifying gateway health...');
-  
+
   return process;
 }
+
+// Backward-compatible aliases
+/** @deprecated Use findExistingGatewayProcess instead */
+export const findExistingMoltbotProcess = findExistingGatewayProcess;
+/** @deprecated Use ensureGateway instead */
+export const ensureMoltbotGateway = ensureGateway;

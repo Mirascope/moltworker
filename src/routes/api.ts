@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { AppEnv } from '../types';
 import { createAccessMiddleware } from '../auth';
-import { ensureMoltbotGateway, findExistingMoltbotProcess, mountR2Storage, syncToR2, waitForProcess } from '../gateway';
+import { ensureGateway, findExistingGatewayProcess, mountR2Storage, syncToR2, waitForProcess } from '../gateway';
 import { R2_MOUNT_PATH } from '../config';
 
 // CLI commands can take 10-15 seconds to complete due to WebSocket connection overhead
@@ -28,8 +28,8 @@ adminApi.get('/devices', async (c) => {
   const sandbox = c.get('sandbox');
 
   try {
-    // Ensure moltbot is running first
-    await ensureMoltbotGateway(sandbox, c.env);
+    // Ensure gateway is running first
+    await ensureGateway(sandbox, c.env);
 
     // Run openclaw CLI to list devices
     // Must specify --url to connect to the gateway running in the same container
@@ -81,8 +81,8 @@ adminApi.post('/devices/:requestId/approve', async (c) => {
   }
 
   try {
-    // Ensure moltbot is running first
-    await ensureMoltbotGateway(sandbox, c.env);
+    // Ensure gateway is running first
+    await ensureGateway(sandbox, c.env);
 
     // Run openclaw CLI to approve the device
     const proc = await sandbox.startProcess(`openclaw devices approve ${requestId} --url ws://localhost:18789`);
@@ -113,8 +113,8 @@ adminApi.post('/devices/approve-all', async (c) => {
   const sandbox = c.get('sandbox');
 
   try {
-    // Ensure moltbot is running first
-    await ensureMoltbotGateway(sandbox, c.env);
+    // Ensure gateway is running first
+    await ensureGateway(sandbox, c.env);
 
     // First, get the list of pending devices
     const listProc = await sandbox.startProcess('openclaw devices list --json --url ws://localhost:18789');
@@ -246,7 +246,7 @@ adminApi.post('/gateway/restart', async (c) => {
 
   try {
     // Find and kill the existing gateway process
-    const existingProcess = await findExistingMoltbotProcess(sandbox);
+    const existingProcess = await findExistingGatewayProcess(sandbox);
     
     if (existingProcess) {
       console.log('Killing existing gateway process:', existingProcess.id);
@@ -260,7 +260,7 @@ adminApi.post('/gateway/restart', async (c) => {
     }
 
     // Start a new gateway in the background
-    const bootPromise = ensureMoltbotGateway(sandbox, c.env).catch((err) => {
+    const bootPromise = ensureGateway(sandbox, c.env).catch((err) => {
       console.error('Gateway restart failed:', err);
     });
     c.executionCtx.waitUntil(bootPromise);

@@ -7,6 +7,14 @@ export interface MoltbotEnv {
   Sandbox: DurableObjectNamespace<Sandbox>;
   ASSETS: Fetcher; // Assets binding for admin UI static files
   MOLTBOT_BUCKET: R2Bucket; // R2 bucket for persistent storage
+
+  // Bot identity (for multi-tenant deployments via Workers for Platforms)
+  BOT_ID?: string; // Unique bot identifier (used for DO instance isolation)
+  BOT_SLUG?: string; // URL-safe bot name
+  BOT_NAME?: string; // Human-readable bot name
+  ORG_ID?: string; // Organization identifier
+  ORG_SLUG?: string; // Organization slug
+
   // AI Gateway configuration (preferred)
   AI_GATEWAY_API_KEY?: string; // API key for the provider configured in AI Gateway
   AI_GATEWAY_BASE_URL?: string; // AI Gateway URL (e.g., https://gateway.ai.cloudflare.com/v1/{account_id}/{gateway_id}/anthropic)
